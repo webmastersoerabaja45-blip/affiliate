@@ -67,6 +67,16 @@
   .sticker.cyan{background:linear-gradient(135deg,var(--cyan),var(--cyan-dark));}
   .sticker.magenta{background:linear-gradient(135deg,var(--magenta),var(--magenta-dark)); transform:rotate(2deg);}
 
+  /* ---------- Loop shrink/pop (dipakai di badge & tombol klaim) ---------- */
+  @keyframes pulseShrink{
+    0%,100%{ transform:rotate(var(--tilt,0deg)) scale(1); }
+    50%{ transform:rotate(var(--tilt,0deg)) scale(0.93); }
+  }
+  .pulse-badge{ animation:pulseShrink 1.7s ease-in-out infinite; }
+  .pulse-badge:hover{ animation-play-state:paused; }
+  .sticker.cyan.pulse-badge{ --tilt:-2deg; }
+  .sticker.magenta.pulse-badge{ --tilt:2deg; }
+
   /* ---------- Hero (full width, fade ke putih di bawah) ---------- */
   .hero{
     position:relative;
@@ -75,7 +85,15 @@
     margin:0 auto;
     overflow:hidden;
   }
-  .hero img{width:100%;height:auto;display:block;}
+  @keyframes heroGrow{
+    0%{ transform:scale(0.8); opacity:0; }
+    60%{ transform:scale(1.04); opacity:1; }
+    100%{ transform:scale(1); opacity:1; }
+  }
+  .hero img{
+    width:100%;height:auto;display:block;
+    animation:heroGrow 0.8s cubic-bezier(.34,1.56,.64,1) both;
+  }
   .hero::after{
     content:"";
     position:absolute;
@@ -111,6 +129,8 @@
   @media (prefers-reduced-motion: reduce){
     .reveal{opacity:1;transform:none;transition:none;}
     html{scroll-behavior:auto;}
+    .pulse-badge{animation:none;}
+    .hero img{animation:none;}
   }
 
   /* ---------- Syarat & Ketentuan ---------- */
@@ -301,8 +321,7 @@
     transition:transform .15s ease, box-shadow .15s ease;
     margin-top:6px;
   }
-  .submit-btn:hover{transform:translateY(-2px);}
-  .submit-btn:disabled{opacity:.65;cursor:default;transform:none;}
+  .submit-btn:disabled{opacity:.65;cursor:default;animation-play-state:paused;}
   .form-foot-note{text-align:center;font-size:12px;color:var(--ink-soft);margin-top:14px;}
 
   /* ---------- Halaman sukses (view terpisah, muncul setelah submit) ---------- */
@@ -408,7 +427,7 @@
     <section id="syarat">
       <div class="wrap reveal">
         <div class="section-head">
-          <span class="sticker magenta">📋 Info Penting</span>
+          <span class="sticker magenta pulse-badge">📋 Info Penting</span>
           <h2>Syarat &amp; Ketentuan</h2>
           <p>Baca dulu ketentuan promo referral ini sebelum klaim kode ya.</p>
         </div>
@@ -453,7 +472,7 @@
     <section id="klaim">
       <div class="wrap reveal">
         <div class="section-head">
-          <span class="sticker cyan">🎁 Klaim Sekarang</span>
+          <span class="sticker cyan pulse-badge">🎁 Klaim Sekarang</span>
           <h2>Cara Klaim Kodemu</h2>
           <p>Cukup isi formulir singkat di bawah ini, kode referral unikmu langsung muncul.</p>
         </div>
@@ -480,7 +499,7 @@
             <!-- honeypot anti-spam, jangan dihapus -->
             <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off">
 
-            <button type="submit" class="submit-btn" id="submitBtn">Klaim Kode Referral</button>
+            <button type="submit" class="submit-btn pulse-badge" id="submitBtn">Klaim Kode Referral</button>
             <p class="form-foot-note">Data kamu hanya dipakai untuk verifikasi bonus referral.</p>
           </form>
         </div>
@@ -535,6 +554,75 @@
   if(footerWaBtn){
     const pesanTanya = 'Halo Minja, saya mau tanya tentang program "Ajak Teman, Dobel Untung"';
     footerWaBtn.href = "https://wa.me/" + CONFIG.WA_ADMIN + "?text=" + encodeURIComponent(pesanTanya);
+  }
+
+  /* ---------- Confetti meriah saat pertama buka halaman ---------- */
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function launchConfetti(){
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resize(){
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const colors = ['#00AEEF','#E5209A','#2CB92D','#FFC107','#ffffff'];
+    const count = window.innerWidth < 480 ? 90 : 150;
+    const pieces = [];
+    for(let i=0;i<count;i++){
+      pieces.push({
+        x: Math.random()*window.innerWidth,
+        y: -30 - Math.random()*window.innerHeight*0.6,
+        w: 5+Math.random()*6,
+        h: 8+Math.random()*10,
+        color: colors[Math.floor(Math.random()*colors.length)],
+        rot: Math.random()*360,
+        vRot: -6+Math.random()*12,
+        vY: 2.2+Math.random()*2.6,
+        vX: -1.2+Math.random()*2.4,
+        swaySeed: Math.random()*Math.PI*2
+      });
+    }
+
+    let start = null;
+    const duration = 3000;
+    function frame(ts){
+      if(!start) start = ts;
+      const elapsed = ts - start;
+      ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+      pieces.forEach(function(p){
+        p.y += p.vY;
+        p.x += p.vX + Math.sin((elapsed/300)+p.swaySeed)*0.6;
+        p.rot += p.vRot;
+        ctx.save();
+        ctx.translate(p.x,p.y);
+        ctx.rotate(p.rot*Math.PI/180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+        ctx.restore();
+      });
+      if(elapsed < duration){
+        requestAnimationFrame(frame);
+      } else {
+        canvas.style.transition = 'opacity .6s ease';
+        canvas.style.opacity = '0';
+        setTimeout(function(){ canvas.remove(); }, 650);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  if(!prefersReducedMotion){
+    launchConfetti();
   }
 
   /* ---------- Reveal on scroll ---------- */
